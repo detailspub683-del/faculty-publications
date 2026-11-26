@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publication Admin Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root { --ink:#1c2530; --muted:#5b6672; --line:#cfd6dd; --bg:#f2f5f4; --card:#fff; --accent:#14594a; --danger:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 Georgia,"Times New Roman",serif; }
+  .wrap { max-width:1200px; margin:0 auto; padding:20px 16px 56px; }
+  h1 { font-size:1.5rem; margin:0; }
+  .sub { color:var(--muted); margin:2px 0 0; }
+  .bar { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap;
+    border-top:6px solid var(--accent); background:var(--card); padding:18px 20px; border-radius:4px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:16px; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:3px; background:#fff; color:var(--ink); }
+  input:focus, select:focus, button:focus-visible { outline:3px solid #7fb5a8; outline-offset:1px; }
+  button { font:inherit; cursor:pointer; border-radius:3px; padding:8px 16px; border:1px solid var(--accent); background:#fff; color:var(--accent); }
+  button.primary { background:var(--accent); color:#fff; font-weight:600; }
+  button[disabled] { opacity:.6; cursor:wait; }
+  #login { max-width:380px; margin:60px auto; }
+  #login input { width:100%; margin:10px 0; }
+  .error { color:var(--danger); font-weight:600; margin-top:8px; }
+  #dash { display:none; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat .n { font-size:2rem; line-height:1.1; font-weight:700; color:var(--accent); }
+  .stat .l { color:var(--muted); font-size:.9rem; }
+  .status-row { display:grid; grid-template-columns:190px 1fr 40px; gap:10px; align-items:center; margin:6px 0; }
+  .track { background:#e8eeec; height:14px; border-radius:2px; }
+  .fill { background:var(--accent); height:100%; border-radius:2px; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 8px; align-items:center; }
+  .filters input[type=search] { flex:1 1 260px; }
+  .count { color:var(--muted); margin:0 0 8px; }
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:4px; background:#fff; }
+  table { border-collapse:collapse; width:100%; min-width:960px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#e6f0ed; position:sticky; top:0; white-space:nowrap; }
+  td.t { min-width:240px; }
+  a { color:var(--accent); }
+  .empty { padding:24px; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="login" class="card">
+  <h1>Admin dashboard</h1>
+  <p class="sub">Faculty of Technology, University of Jaffna</p>
+  <label for="pass" style="display:block;margin-top:14px;font-weight:600">Admin passcode</label>
+  <input type="password" id="pass" autocomplete="current-password">
+  <button class="primary" id="loginBtn">Open dashboard</button>
+  <div class="error" id="loginErr" role="alert"></div>
+</div>
+
+<div id="dash">
+  <div class="bar">
+    <div>
+      <h1>Publication records</h1>
+      <p class="sub">Faculty of Technology, University of Jaffna</p>
+    </div>
+    <div>
+      <button id="refreshBtn">Refresh data</button>
+      <button class="primary" id="exportBtn">Export to Excel</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <strong>Publication status summary</strong>
+    <div id="statusBars" style="margin-top:8px"></div>
+  </div>
+
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search by student name, registration number or index number">
+    <select id="fType"><option value="">All types</option></select>
+    <select id="fYear"><option value="">All years</option></select>
+    <select id="fStatus"><option value="">All statuses</option></select>
+    <button id="clearBtn">Clear filters</button>
+  </div>
+  <p class="count" id="count"></p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th>Student</th><th>Reg. no.</th><th>Index no.</th><th>Category</th><th>Title</th>
+        <th>Type</th><th>Journal / Conference</th><th>Date</th><th>Status</th><th>Link</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">No records match these filters.</div>
+  </div>
+</div>
+
+</div>
+
+<script>
+  // Paste your Apps Script Web app URL (ends with /exec) between the quotes:
+  const SCRIPT_URL = 'PASTE_WEB_APP_URL_HERE';
+
+  const C = { ts:0, sid:1, name:2, reg:3, idx:4, email:5, cat:6, no:7, title:8, authors:9, type:10, venue:11, date:12, status:13, link:14 };
+  const HEAD = ['Timestamp','Submission ID','Full Name','Registration Number','Index Number','Email','Student Category','No.',
+    'Title of the Publication','Name(s) of Author(s)','Type of Publication','Name of the Journal / Conference',
+    'Date of Publication / Presentation','Publication Status','Publication Link'];
+  let ALL = [], FILTERED = [], PASS = '';
+  const g = function (id) { return document.getElementById(id); };
+
+  function yearOf(r) { const y = (r[C.date] || '').slice(0, 4); return /^\d{4}$/.test(y) ? y : 'Unknown'; }
+  function isJournal(r) { return r[C.type].indexOf('Journal') >= 0; }
+  function isConf(r) { return r[C.type].indexOf('Conference') >= 0; }
+  function isOralPoster(r) { return /Oral|Poster/.test(r[C.type]); }
+
+  function load(onDone) {
+    fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'admin', passcode: PASS }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || 'Could not load data.');
+        ALL = res.rows; onDone(null);
+      })
+      .catch(function (e) {
+        const m = e && e.message ? e.message : '';
+        onDone((!m || /fetch|network/i.test(m)) ? 'Could not connect. Check your internet and the script URL.' : m);
+      });
+  }
+
+  g('loginBtn').addEventListener('click', function () {
+    const btn = g('loginBtn'); g('loginErr').textContent = '';
+    PASS = g('pass').value; btn.disabled = true; btn.textContent = 'Checking…';
+    load(function (err) {
+      btn.disabled = false; btn.textContent = 'Open dashboard';
+      if (err) { g('loginErr').textContent = err; return; }
+      g('login').style.display = 'none'; g('dash').style.display = 'block';
+      buildFilters(); render();
+    });
+  });
+  g('pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') g('loginBtn').click(); });
+
+  g('refreshBtn').addEventListener('click', function () {
+    const btn = g('refreshBtn'); btn.disabled = true; btn.textContent = 'Refreshing…';
+    load(function (err) {
+      btn.disabled = false; btn.textContent = 'Refresh data';
+      if (err) { alert(err); return; }
+      buildFilters(); render();
+    });
+  });
+
+  function fillSelect(id, values, label) {
+    const sel = g(id), keep = sel.value;
+    sel.innerHTML = '';
+    const first = document.createElement('option'); first.value = ''; first.textContent = label; sel.appendChild(first);
+    values.forEach(function (v) { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+    if (values.indexOf(keep) >= 0) sel.value = keep;
+  }
+  function uniq(arr) { return arr.filter(function (v, i) { return v && arr.indexOf(v) === i; }); }
+
+  function buildFilters() {
+    fillSelect('fType', uniq(ALL.map(function (r) { return r[C.type]; })).sort(), 'All types');
+    fillSelect('fYear', uniq(ALL.map(yearOf)).sort().reverse(), 'All years');
+    fillSelect('fStatus', uniq(ALL.map(function (r) { return r[C.status]; })).sort(), 'All statuses');
+  }
+
+  function applyFilters() {
+    const q = g('q').value.trim().toLowerCase(), t = g('fType').value, y = g('fYear').value, s = g('fStatus').value;
+    FILTERED = ALL.filter(function (r) {
+      if (t && r[C.type] !== t) return false;
+      if (y && yearOf(r) !== y) return false;
+      if (s && r[C.status] !== s) return false;
+      if (q && (r[C.name] + ' ' + r[C.reg] + ' ' + r[C.idx]).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+
+  function renderStats() {
+    const students = uniq(FILTERED.map(function (r) { return r[C.reg].toUpperCase(); })).length;
+    const j = FILTERED.filter(isJournal).length, c = FILTERED.filter(isConf).length, op = FILTERED.filter(isOralPoster).length;
+    const items = [
+      ['Students submitted', students], ['Total publications', FILTERED.length], ['Journal articles', j],
+      ['Conference papers', c], ['Oral and poster presentations', op],
+      ['Review and other', FILTERED.length - j - c - op]
+    ];
+    g('stats').innerHTML = '';
+    items.forEach(function (it) {
+      const d = document.createElement('div'); d.className = 'card stat';
+      d.innerHTML = '<div class="n"></div><div class="l"></div>';
+      d.firstChild.textContent = it[1]; d.lastChild.textContent = it[0];
+      g('stats').appendChild(d);
+    });
+  }
+
+  function renderStatus() {
+    const counts = {};
+    FILTERED.forEach(function (r) { counts[r[C.status]] = (counts[r[C.status]] || 0) + 1; });
+    const keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+    const max = keys.length ? counts[keys[0]] : 1;
+    const box = g('statusBars'); box.innerHTML = '';
+    if (!keys.length) { box.textContent = 'No data.'; return; }
+    keys.forEach(function (k) {
+      const row = document.createElement('div'); row.className = 'status-row';
+      row.innerHTML = '<span></span><div class="track"><div class="fill"></div></div><b></b>';
+      row.children[0].textContent = k;
+      row.children[1].firstChild.style.width = (counts[k] / max * 100) + '%';
+      row.children[2].textContent = counts[k];
+      box.appendChild(row);
+    });
+  }
+
+  function renderTable() {
+    const body = g('rows'); body.innerHTML = '';
+    g('empty').style.display = FILTERED.length ? 'none' : 'block';
+    FILTERED.forEach(function (r) {
+      const tr = document.createElement('tr');
+      [C.name, C.reg, C.idx, C.cat, C.title, C.type, C.venue, C.date, C.status].forEach(function (i) {
+        const td = document.createElement('td'); if (i === C.title) td.className = 't';
+        td.textContent = r[i]; tr.appendChild(td);
+      });
+      const td = document.createElement('td');
+      if (/^https?:\/\//i.test(r[C.link])) {
+        const a = document.createElement('a'); a.href = r[C.link]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open';
+        td.appendChild(a);
+      }
+      tr.appendChild(td); body.appendChild(tr);
+    });
+  }
+
+  function render() {
+    applyFilters(); renderStats(); renderStatus(); renderTable();
+    g('count').textContent = 'Showing ' + FILTERED.length + ' of ' + ALL.length + ' records';
+  }
+
+  ['q', 'fType', 'fYear', 'fStatus'].forEach(function (id) {
+    g(id).addEventListener(id === 'q' ? 'input' : 'change', render);
+  });
+  g('clearBtn').addEventListener('click', function () {
+    g('q').value = ''; g('fType').value = ''; g('fYear').value = ''; g('fStatus').value = ''; render();
+  });
+
+  g('exportBtn').addEventListener('click', function () {
+    if (!FILTERED.length) { alert('There are no records to export.'); return; }
+    const data = [HEAD].concat(FILTERED);
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (window.XLSX) {
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Publications');
+      XLSX.writeFile(wb, 'publications_' + stamp + '.xlsx');
+    } else {   // fallback: CSV that Excel can open
+      const csv = data.map(function (r) {
+        return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'publications_' + stamp + '.csv'; a.click();
+    }
+  });
+</script>
+</body>
+</html>

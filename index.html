@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publication Information Collection</title>
+<style>
+  :root { --ink:#1c2530; --muted:#5b6672; --line:#cfd6dd; --bg:#f2f5f4; --card:#fff;
+    --accent:#14594a; --danger:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Georgia,"Times New Roman",serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+  header { border-top:6px solid var(--accent); background:var(--card); padding:24px; border-radius:4px; margin-bottom:16px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  header p { margin:8px 0 0; color:var(--muted); }
+  .note { background:#e6f0ed; border-left:4px solid var(--accent); padding:10px 14px; margin-top:14px; font-size:.95rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:20px; margin-bottom:16px; }
+  .card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+  .card h2 { font-size:1.1rem; margin:0; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+  @media (max-width:600px) { .grid { grid-template-columns:1fr; } }
+  label { display:block; font-weight:600; margin:14px 0 4px; font-size:.95rem; }
+  .req::after { content:" *"; color:var(--danger); }
+  input[type=text], input[type=email], input[type=url], input[type=date], textarea, select {
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:3px; font:inherit; background:#fff; color:var(--ink); }
+  textarea { min-height:70px; resize:vertical; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline:3px solid #7fb5a8; outline-offset:1px; }
+  .other { margin-top:8px; display:none; }
+  button { font:inherit; cursor:pointer; border-radius:3px; padding:10px 18px; border:1px solid var(--accent); }
+  .primary { background:var(--accent); color:#fff; font-weight:600; }
+  .secondary { background:#fff; color:var(--accent); }
+  .remove { background:#fff; color:var(--danger); border-color:var(--danger); padding:6px 12px; font-size:.9rem; }
+  button[disabled] { opacity:.6; cursor:wait; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; }
+  .error { color:var(--danger); margin-top:12px; font-weight:600; }
+  .done { text-align:center; padding:36px 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="formView">
+  <header>
+    <h1>Publication Information Collection</h1>
+    <p>Faculty of Technology, University of Jaffna</p>
+    <p>This form collects information on research publications and academic presentations by graduates and current undergraduate students of the Faculty. The information is used for faculty records, academic documentation, research output monitoring and institutional reporting. Please provide accurate and complete details.</p>
+    <div class="note">More than one publication? Click <strong>Add another publication</strong> and submit everything together, once.</div>
+  </header>
+
+  <div class="card">
+    <h2>Student details</h2>
+    <div class="grid">
+      <div><label class="req" for="name">Full name</label><input type="text" id="name" autocomplete="name"></div>
+      <div><label class="req" for="email">Email</label><input type="email" id="email" autocomplete="email"></div>
+      <div><label class="req" for="reg">Registration number</label><input type="text" id="reg"></div>
+      <div><label class="req" for="idx">Index number</label><input type="text" id="idx"></div>
+    </div>
+    <label class="req" for="cat">Student category</label>
+    <select id="cat">
+      <option value="">Select a category</option>
+      <option>Current Undergraduate</option>
+      <option>Graduate</option>
+    </select>
+  </div>
+
+  <div id="pubs"></div>
+
+  <div class="actions">
+    <button type="button" class="secondary" id="addBtn">+ Add another publication</button>
+    <button type="button" class="primary" id="submitBtn">Submit all</button>
+  </div>
+  <div class="error" id="err" role="alert"></div>
+</div>
+
+<div id="doneView" class="card done" style="display:none">
+  <h2>Thank you</h2>
+  <p id="doneMsg"></p>
+  <button type="button" class="secondary" id="againBtn">Submit new publications</button>
+</div>
+
+</div>
+
+<template id="pubTpl">
+  <div class="card pub">
+    <div class="card-head">
+      <h2 class="pubTitle">Publication 1</h2>
+      <button type="button" class="remove">Remove</button>
+    </div>
+
+    <label class="req">Title of the Publication</label>
+    <input type="text" data-f="title">
+
+    <label class="req">Name(s) of Author(s)</label>
+    <textarea data-f="authors" placeholder="List all authors in the order they appear"></textarea>
+
+    <label class="req">Type of Publication</label>
+    <select data-f="type">
+      <option value="">Select a type</option>
+      <option>Full Paper – Journal Article</option>
+      <option>Full Paper – Conference Proceeding</option>
+      <option>Abstract – Conference Proceeding</option>
+      <option>Review Article</option>
+      <option>Poster Presentation</option>
+      <option>Oral Presentation</option>
+      <option value="__other">Other</option>
+    </select>
+    <input type="text" class="other" data-f="typeOther" placeholder="Enter the type">
+
+    <label class="req">Name of the Journal / Conference</label>
+    <input type="text" data-f="venue">
+
+    <label>Date of Publication / Presentation</label>
+    <input type="date" data-f="date">
+
+    <label class="req">Publication Status</label>
+    <select data-f="status">
+      <option value="">Select a status</option>
+      <option>Published</option>
+      <option>Presented</option>
+      <option>Accepted for Publication</option>
+      <option>Accepted for Presentation</option>
+      <option>Under Review</option>
+      <option value="__other">Other</option>
+    </select>
+    <input type="text" class="other" data-f="statusOther" placeholder="Enter the status">
+
+    <label>Publication Link (if available)</label>
+    <input type="url" data-f="link" placeholder="https://">
+  </div>
+</template>
+
+<script>
+  // Paste your Apps Script Web app URL (ends with /exec) between the quotes:
+  const SCRIPT_URL = 'PASTE_WEB_APP_URL_HERE';
+
+  const pubsEl = document.getElementById('pubs');
+  const errEl = document.getElementById('err');
+  const submitBtn = document.getElementById('submitBtn');
+  const $ = function (id) { return document.getElementById(id).value.trim(); };
+
+  function renumber() {
+    const cards = pubsEl.querySelectorAll('.pub');
+    cards.forEach(function (c, i) {
+      c.querySelector('.pubTitle').textContent = 'Publication ' + (i + 1);
+      c.querySelector('.remove').style.display = cards.length === 1 ? 'none' : '';
+    });
+  }
+
+  function addPub() {
+    const node = document.getElementById('pubTpl').content.cloneNode(true);
+    const card = node.querySelector('.pub');
+    card.querySelector('.remove').addEventListener('click', function () { card.remove(); renumber(); });
+    ['type', 'status'].forEach(function (f) {
+      const sel = card.querySelector('[data-f=' + f + ']');
+      const other = card.querySelector('[data-f=' + f + 'Other]');
+      sel.addEventListener('change', function () { other.style.display = sel.value === '__other' ? 'block' : 'none'; });
+    });
+    pubsEl.appendChild(node);
+    renumber();
+    return card;
+  }
+
+  function val(card, f) { return card.querySelector('[data-f=' + f + ']').value.trim(); }
+
+  function collect() {
+    const d = { name: $('name'), email: $('email'), reg: $('reg'), idx: $('idx'), category: $('cat'), publications: [] };
+    if (!d.name) throw new Error('Enter your full name.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) throw new Error('Enter a valid email address.');
+    if (!d.reg) throw new Error('Enter your registration number.');
+    if (!d.idx) throw new Error('Enter your index number.');
+    if (!d.category) throw new Error('Select your student category.');
+    pubsEl.querySelectorAll('.pub').forEach(function (card, i) {
+      const n = i + 1;
+      let type = val(card, 'type'), status = val(card, 'status');
+      if (type === '__other') type = val(card, 'typeOther');
+      if (status === '__other') status = val(card, 'statusOther');
+      const p = { title: val(card, 'title'), authors: val(card, 'authors'), type: type,
+        venue: val(card, 'venue'), date: val(card, 'date'), status: status, link: val(card, 'link') };
+      if (!p.title) throw new Error('Publication ' + n + ': enter the title.');
+      if (!p.authors) throw new Error('Publication ' + n + ': enter the author names.');
+      if (!p.type) throw new Error('Publication ' + n + ': select or enter the type.');
+      if (!p.venue) throw new Error('Publication ' + n + ': enter the journal or conference name.');
+      if (!p.status) throw new Error('Publication ' + n + ': select or enter the status.');
+      if (p.link && !/^https?:\/\/\S+$/i.test(p.link)) throw new Error('Publication ' + n + ': the link must start with http:// or https://');
+      d.publications.push(p);
+    });
+    return d;
+  }
+
+  document.getElementById('addBtn').addEventListener('click', function () {
+    addPub().querySelector('[data-f=title]').focus();
+  });
+
+  submitBtn.addEventListener('click', function () {
+    errEl.textContent = '';
+    let data;
+    try { data = collect(); } catch (e) { errEl.textContent = e.message; return; }
+    submitBtn.disabled = true; submitBtn.textContent = 'Submitting…';
+    fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'submit', data: data }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || 'Could not submit.');
+        document.getElementById('formView').style.display = 'none';
+        document.getElementById('doneView').style.display = 'block';
+        document.getElementById('doneMsg').textContent =
+          res.count + (res.count === 1 ? ' publication was' : ' publications were') + ' recorded.';
+        window.scrollTo(0, 0);
+      })
+      .catch(function (e) {
+        const m = e && e.message ? e.message : '';
+        errEl.textContent = (!m || /fetch|network/i.test(m)) ? 'Could not submit. Check your internet and try again.' : m;
+        submitBtn.disabled = false; submitBtn.textContent = 'Submit all';
+      });
+  });
+
+  document.getElementById('againBtn').addEventListener('click', function () { location.reload(); });
+  addPub();
+</script>
+</body>
+</html>
