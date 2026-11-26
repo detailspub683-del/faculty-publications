@@ -3,219 +3,257 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Publication Information Collection</title>
+<title>Publication Admin Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-  :root { --ink:#1c2530; --muted:#5b6672; --line:#cfd6dd; --bg:#f2f5f4; --card:#fff;
-    --accent:#14594a; --danger:#b3261e; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Georgia,"Times New Roman",serif; }
-  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
-  header { border-top:6px solid var(--accent); background:var(--card); padding:24px; border-radius:4px; margin-bottom:16px; }
-  h1 { font-size:1.6rem; margin:0 0 4px; }
-  header p { margin:8px 0 0; color:var(--muted); }
-  .note { background:#e6f0ed; border-left:4px solid var(--accent); padding:10px 14px; margin-top:14px; font-size:.95rem; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:20px; margin-bottom:16px; }
-  .card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
-  .card h2 { font-size:1.1rem; margin:0; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
-  @media (max-width:600px) { .grid { grid-template-columns:1fr; } }
-  label { display:block; font-weight:600; margin:14px 0 4px; font-size:.95rem; }
-  .req::after { content:" *"; color:var(--danger); }
-  input[type=text], input[type=email], input[type=url], input[type=date], textarea, select {
-    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:3px; font:inherit; background:#fff; color:var(--ink); }
-  textarea { min-height:70px; resize:vertical; }
-  input:focus, textarea:focus, select:focus, button:focus-visible { outline:3px solid #7fb5a8; outline-offset:1px; }
-  .other { margin-top:8px; display:none; }
-  button { font:inherit; cursor:pointer; border-radius:3px; padding:10px 18px; border:1px solid var(--accent); }
-  .primary { background:var(--accent); color:#fff; font-weight:600; }
-  .secondary { background:#fff; color:var(--accent); }
-  .remove { background:#fff; color:var(--danger); border-color:var(--danger); padding:6px 12px; font-size:.9rem; }
+  :root { --ink:#1c2530; --muted:#5b6672; --line:#cfd6dd; --bg:#f2f5f4; --card:#fff; --accent:#14594a; --danger:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 Georgia,"Times New Roman",serif; }
+  .wrap { max-width:1200px; margin:0 auto; padding:20px 16px 56px; }
+  h1 { font-size:1.5rem; margin:0; }
+  .sub { color:var(--muted); margin:2px 0 0; }
+  .bar { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap;
+    border-top:6px solid var(--accent); background:var(--card); padding:18px 20px; border-radius:4px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:16px; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:3px; background:#fff; color:var(--ink); }
+  input:focus, select:focus, button:focus-visible { outline:3px solid #7fb5a8; outline-offset:1px; }
+  button { font:inherit; cursor:pointer; border-radius:3px; padding:8px 16px; border:1px solid var(--accent); background:#fff; color:var(--accent); }
+  button.primary { background:var(--accent); color:#fff; font-weight:600; }
   button[disabled] { opacity:.6; cursor:wait; }
-  .actions { display:flex; gap:12px; flex-wrap:wrap; }
-  .error { color:var(--danger); margin-top:12px; font-weight:600; }
-  .done { text-align:center; padding:36px 20px; }
+  #login { max-width:380px; margin:60px auto; }
+  #login input { width:100%; margin:10px 0; }
+  .error { color:var(--danger); font-weight:600; margin-top:8px; }
+  #dash { display:none; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat .n { font-size:2rem; line-height:1.1; font-weight:700; color:var(--accent); }
+  .stat .l { color:var(--muted); font-size:.9rem; }
+  .status-row { display:grid; grid-template-columns:190px 1fr 40px; gap:10px; align-items:center; margin:6px 0; }
+  .track { background:#e8eeec; height:14px; border-radius:2px; }
+  .fill { background:var(--accent); height:100%; border-radius:2px; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 8px; align-items:center; }
+  .filters input[type=search] { flex:1 1 260px; }
+  .count { color:var(--muted); margin:0 0 8px; }
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:4px; background:#fff; }
+  table { border-collapse:collapse; width:100%; min-width:960px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#e6f0ed; position:sticky; top:0; white-space:nowrap; }
+  td.t { min-width:240px; }
+  a { color:var(--accent); }
+  .empty { padding:24px; text-align:center; color:var(--muted); }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<div id="formView">
-  <header>
-    <h1>Publication Information Collection</h1>
-    <p>Faculty of Technology, University of Jaffna</p>
-    <p>This form collects information on research publications and academic presentations by graduates and current undergraduate students of the Faculty. The information is used for faculty records, academic documentation, research output monitoring and institutional reporting. Please provide accurate and complete details.</p>
-    <div class="note">More than one publication? Click <strong>Add another publication</strong> and submit everything together, once.</div>
-  </header>
+<div id="login" class="card">
+  <h1>Admin dashboard</h1>
+  <p class="sub">Faculty of Technology, University of Jaffna</p>
+  <label for="pass" style="display:block;margin-top:14px;font-weight:600">Admin passcode</label>
+  <input type="password" id="pass" autocomplete="current-password">
+  <button class="primary" id="loginBtn">Open dashboard</button>
+  <div class="error" id="loginErr" role="alert"></div>
+</div>
+
+<div id="dash">
+  <div class="bar">
+    <div>
+      <h1>Publication records</h1>
+      <p class="sub">Faculty of Technology, University of Jaffna</p>
+    </div>
+    <div>
+      <button id="refreshBtn">Refresh data</button>
+      <button class="primary" id="exportBtn">Export to Excel</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
 
   <div class="card">
-    <h2>Student details</h2>
-    <div class="grid">
-      <div><label class="req" for="name">Full name</label><input type="text" id="name" autocomplete="name"></div>
-      <div><label class="req" for="email">Email</label><input type="email" id="email" autocomplete="email"></div>
-      <div><label class="req" for="reg">Registration number</label><input type="text" id="reg"></div>
-      <div><label class="req" for="idx">Index number</label><input type="text" id="idx"></div>
-    </div>
-    <label class="req" for="cat">Student category</label>
-    <select id="cat">
-      <option value="">Select a category</option>
-      <option>Current Undergraduate</option>
-      <option>Graduate</option>
-    </select>
+    <strong>Publication status summary</strong>
+    <div id="statusBars" style="margin-top:8px"></div>
   </div>
 
-  <div id="pubs"></div>
-
-  <div class="actions">
-    <button type="button" class="secondary" id="addBtn">+ Add another publication</button>
-    <button type="button" class="primary" id="submitBtn">Submit all</button>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search by student name, registration number or index number">
+    <select id="fType"><option value="">All types</option></select>
+    <select id="fYear"><option value="">All years</option></select>
+    <select id="fStatus"><option value="">All statuses</option></select>
+    <button id="clearBtn">Clear filters</button>
   </div>
-  <div class="error" id="err" role="alert"></div>
-</div>
+  <p class="count" id="count"></p>
 
-<div id="doneView" class="card done" style="display:none">
-  <h2>Thank you</h2>
-  <p id="doneMsg"></p>
-  <button type="button" class="secondary" id="againBtn">Submit new publications</button>
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th>Student</th><th>Reg. no.</th><th>Index no.</th><th>Category</th><th>Title</th>
+        <th>Type</th><th>Journal / Conference</th><th>Date</th><th>Status</th><th>Link</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">No records match these filters.</div>
+  </div>
 </div>
 
 </div>
-
-<template id="pubTpl">
-  <div class="card pub">
-    <div class="card-head">
-      <h2 class="pubTitle">Publication 1</h2>
-      <button type="button" class="remove">Remove</button>
-    </div>
-
-    <label class="req">Title of the Publication</label>
-    <input type="text" data-f="title">
-
-    <label class="req">Name(s) of Author(s)</label>
-    <textarea data-f="authors" placeholder="List all authors in the order they appear"></textarea>
-
-    <label class="req">Type of Publication</label>
-    <select data-f="type">
-      <option value="">Select a type</option>
-      <option>Full Paper – Journal Article</option>
-      <option>Full Paper – Conference Proceeding</option>
-      <option>Abstract – Conference Proceeding</option>
-      <option>Review Article</option>
-      <option>Poster Presentation</option>
-      <option>Oral Presentation</option>
-      <option value="__other">Other</option>
-    </select>
-    <input type="text" class="other" data-f="typeOther" placeholder="Enter the type">
-
-    <label class="req">Name of the Journal / Conference</label>
-    <input type="text" data-f="venue">
-
-    <label>Date of Publication / Presentation</label>
-    <input type="date" data-f="date">
-
-    <label class="req">Publication Status</label>
-    <select data-f="status">
-      <option value="">Select a status</option>
-      <option>Published</option>
-      <option>Presented</option>
-      <option>Accepted for Publication</option>
-      <option>Accepted for Presentation</option>
-      <option>Under Review</option>
-      <option value="__other">Other</option>
-    </select>
-    <input type="text" class="other" data-f="statusOther" placeholder="Enter the status">
-
-    <label>Publication Link (if available)</label>
-    <input type="url" data-f="link" placeholder="https://">
-  </div>
-</template>
 
 <script>
   // Paste your Apps Script Web app URL (ends with /exec) between the quotes:
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxA1NRw90ZkZLnBPLu1AKF5ob1OxjRxVaQOKMC36cFNL9y1eQz2zv_9tPTCDCGUiP_Vjw/exec';
 
-  const pubsEl = document.getElementById('pubs');
-  const errEl = document.getElementById('err');
-  const submitBtn = document.getElementById('submitBtn');
-  const $ = function (id) { return document.getElementById(id).value.trim(); };
+  const C = { ts:0, sid:1, name:2, reg:3, idx:4, email:5, cat:6, no:7, title:8, authors:9, type:10, venue:11, date:12, status:13, link:14 };
+  const HEAD = ['Timestamp','Submission ID','Full Name','Registration Number','Index Number','Email','Student Category','No.',
+    'Title of the Publication','Name(s) of Author(s)','Type of Publication','Name of the Journal / Conference',
+    'Date of Publication / Presentation','Publication Status','Publication Link'];
+  let ALL = [], FILTERED = [], PASS = '';
+  const g = function (id) { return document.getElementById(id); };
 
-  function renumber() {
-    const cards = pubsEl.querySelectorAll('.pub');
-    cards.forEach(function (c, i) {
-      c.querySelector('.pubTitle').textContent = 'Publication ' + (i + 1);
-      c.querySelector('.remove').style.display = cards.length === 1 ? 'none' : '';
-    });
-  }
+  function yearOf(r) { const y = (r[C.date] || '').slice(0, 4); return /^\d{4}$/.test(y) ? y : 'Unknown'; }
+  function isJournal(r) { return r[C.type].indexOf('Journal') >= 0; }
+  function isConf(r) { return r[C.type].indexOf('Conference') >= 0; }
+  function isOralPoster(r) { return /Oral|Poster/.test(r[C.type]); }
 
-  function addPub() {
-    const node = document.getElementById('pubTpl').content.cloneNode(true);
-    const card = node.querySelector('.pub');
-    card.querySelector('.remove').addEventListener('click', function () { card.remove(); renumber(); });
-    ['type', 'status'].forEach(function (f) {
-      const sel = card.querySelector('[data-f=' + f + ']');
-      const other = card.querySelector('[data-f=' + f + 'Other]');
-      sel.addEventListener('change', function () { other.style.display = sel.value === '__other' ? 'block' : 'none'; });
-    });
-    pubsEl.appendChild(node);
-    renumber();
-    return card;
-  }
-
-  function val(card, f) { return card.querySelector('[data-f=' + f + ']').value.trim(); }
-
-  function collect() {
-    const d = { name: $('name'), email: $('email'), reg: $('reg'), idx: $('idx'), category: $('cat'), publications: [] };
-    if (!d.name) throw new Error('Enter your full name.');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) throw new Error('Enter a valid email address.');
-    if (!d.reg) throw new Error('Enter your registration number.');
-    if (!d.idx) throw new Error('Enter your index number.');
-    if (!d.category) throw new Error('Select your student category.');
-    pubsEl.querySelectorAll('.pub').forEach(function (card, i) {
-      const n = i + 1;
-      let type = val(card, 'type'), status = val(card, 'status');
-      if (type === '__other') type = val(card, 'typeOther');
-      if (status === '__other') status = val(card, 'statusOther');
-      const p = { title: val(card, 'title'), authors: val(card, 'authors'), type: type,
-        venue: val(card, 'venue'), date: val(card, 'date'), status: status, link: val(card, 'link') };
-      if (!p.title) throw new Error('Publication ' + n + ': enter the title.');
-      if (!p.authors) throw new Error('Publication ' + n + ': enter the author names.');
-      if (!p.type) throw new Error('Publication ' + n + ': select or enter the type.');
-      if (!p.venue) throw new Error('Publication ' + n + ': enter the journal or conference name.');
-      if (!p.status) throw new Error('Publication ' + n + ': select or enter the status.');
-      if (p.link && !/^https?:\/\/\S+$/i.test(p.link)) throw new Error('Publication ' + n + ': the link must start with http:// or https://');
-      d.publications.push(p);
-    });
-    return d;
-  }
-
-  document.getElementById('addBtn').addEventListener('click', function () {
-    addPub().querySelector('[data-f=title]').focus();
-  });
-
-  submitBtn.addEventListener('click', function () {
-    errEl.textContent = '';
-    let data;
-    try { data = collect(); } catch (e) { errEl.textContent = e.message; return; }
-    submitBtn.disabled = true; submitBtn.textContent = 'Submitting…';
+  function load(onDone) {
     fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'submit', data: data }) })
+      body: JSON.stringify({ action: 'admin', passcode: PASS }) })
       .then(function (r) { return r.json(); })
       .then(function (res) {
-        if (!res.ok) throw new Error(res.error || 'Could not submit.');
-        document.getElementById('formView').style.display = 'none';
-        document.getElementById('doneView').style.display = 'block';
-        document.getElementById('doneMsg').textContent =
-          res.count + (res.count === 1 ? ' publication was' : ' publications were') + ' recorded.';
-        window.scrollTo(0, 0);
+        if (!res.ok) throw new Error(res.error || 'Could not load data.');
+        ALL = res.rows; onDone(null);
       })
       .catch(function (e) {
         const m = e && e.message ? e.message : '';
-        errEl.textContent = (!m || /fetch|network/i.test(m)) ? 'Could not submit. Check your internet and try again.' : m;
-        submitBtn.disabled = false; submitBtn.textContent = 'Submit all';
+        onDone((!m || /fetch|network/i.test(m)) ? 'Could not connect. Check your internet and the script URL.' : m);
       });
+  }
+
+  g('loginBtn').addEventListener('click', function () {
+    const btn = g('loginBtn'); g('loginErr').textContent = '';
+    PASS = g('pass').value; btn.disabled = true; btn.textContent = 'Checking…';
+    load(function (err) {
+      btn.disabled = false; btn.textContent = 'Open dashboard';
+      if (err) { g('loginErr').textContent = err; return; }
+      g('login').style.display = 'none'; g('dash').style.display = 'block';
+      buildFilters(); render();
+    });
+  });
+  g('pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') g('loginBtn').click(); });
+
+  g('refreshBtn').addEventListener('click', function () {
+    const btn = g('refreshBtn'); btn.disabled = true; btn.textContent = 'Refreshing…';
+    load(function (err) {
+      btn.disabled = false; btn.textContent = 'Refresh data';
+      if (err) { alert(err); return; }
+      buildFilters(); render();
+    });
   });
 
-  document.getElementById('againBtn').addEventListener('click', function () { location.reload(); });
-  addPub();
+  function fillSelect(id, values, label) {
+    const sel = g(id), keep = sel.value;
+    sel.innerHTML = '';
+    const first = document.createElement('option'); first.value = ''; first.textContent = label; sel.appendChild(first);
+    values.forEach(function (v) { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+    if (values.indexOf(keep) >= 0) sel.value = keep;
+  }
+  function uniq(arr) { return arr.filter(function (v, i) { return v && arr.indexOf(v) === i; }); }
+
+  function buildFilters() {
+    fillSelect('fType', uniq(ALL.map(function (r) { return r[C.type]; })).sort(), 'All types');
+    fillSelect('fYear', uniq(ALL.map(yearOf)).sort().reverse(), 'All years');
+    fillSelect('fStatus', uniq(ALL.map(function (r) { return r[C.status]; })).sort(), 'All statuses');
+  }
+
+  function applyFilters() {
+    const q = g('q').value.trim().toLowerCase(), t = g('fType').value, y = g('fYear').value, s = g('fStatus').value;
+    FILTERED = ALL.filter(function (r) {
+      if (t && r[C.type] !== t) return false;
+      if (y && yearOf(r) !== y) return false;
+      if (s && r[C.status] !== s) return false;
+      if (q && (r[C.name] + ' ' + r[C.reg] + ' ' + r[C.idx]).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+
+  function renderStats() {
+    const students = uniq(FILTERED.map(function (r) { return r[C.reg].toUpperCase(); })).length;
+    const j = FILTERED.filter(isJournal).length, c = FILTERED.filter(isConf).length, op = FILTERED.filter(isOralPoster).length;
+    const items = [
+      ['Students submitted', students], ['Total publications', FILTERED.length], ['Journal articles', j],
+      ['Conference papers', c], ['Oral and poster presentations', op],
+      ['Review and other', FILTERED.length - j - c - op]
+    ];
+    g('stats').innerHTML = '';
+    items.forEach(function (it) {
+      const d = document.createElement('div'); d.className = 'card stat';
+      d.innerHTML = '<div class="n"></div><div class="l"></div>';
+      d.firstChild.textContent = it[1]; d.lastChild.textContent = it[0];
+      g('stats').appendChild(d);
+    });
+  }
+
+  function renderStatus() {
+    const counts = {};
+    FILTERED.forEach(function (r) { counts[r[C.status]] = (counts[r[C.status]] || 0) + 1; });
+    const keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+    const max = keys.length ? counts[keys[0]] : 1;
+    const box = g('statusBars'); box.innerHTML = '';
+    if (!keys.length) { box.textContent = 'No data.'; return; }
+    keys.forEach(function (k) {
+      const row = document.createElement('div'); row.className = 'status-row';
+      row.innerHTML = '<span></span><div class="track"><div class="fill"></div></div><b></b>';
+      row.children[0].textContent = k;
+      row.children[1].firstChild.style.width = (counts[k] / max * 100) + '%';
+      row.children[2].textContent = counts[k];
+      box.appendChild(row);
+    });
+  }
+
+  function renderTable() {
+    const body = g('rows'); body.innerHTML = '';
+    g('empty').style.display = FILTERED.length ? 'none' : 'block';
+    FILTERED.forEach(function (r) {
+      const tr = document.createElement('tr');
+      [C.name, C.reg, C.idx, C.cat, C.title, C.type, C.venue, C.date, C.status].forEach(function (i) {
+        const td = document.createElement('td'); if (i === C.title) td.className = 't';
+        td.textContent = r[i]; tr.appendChild(td);
+      });
+      const td = document.createElement('td');
+      if (/^https?:\/\//i.test(r[C.link])) {
+        const a = document.createElement('a'); a.href = r[C.link]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open';
+        td.appendChild(a);
+      }
+      tr.appendChild(td); body.appendChild(tr);
+    });
+  }
+
+  function render() {
+    applyFilters(); renderStats(); renderStatus(); renderTable();
+    g('count').textContent = 'Showing ' + FILTERED.length + ' of ' + ALL.length + ' records';
+  }
+
+  ['q', 'fType', 'fYear', 'fStatus'].forEach(function (id) {
+    g(id).addEventListener(id === 'q' ? 'input' : 'change', render);
+  });
+  g('clearBtn').addEventListener('click', function () {
+    g('q').value = ''; g('fType').value = ''; g('fYear').value = ''; g('fStatus').value = ''; render();
+  });
+
+  g('exportBtn').addEventListener('click', function () {
+    if (!FILTERED.length) { alert('There are no records to export.'); return; }
+    const data = [HEAD].concat(FILTERED);
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (window.XLSX) {
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Publications');
+      XLSX.writeFile(wb, 'publications_' + stamp + '.xlsx');
+    } else {   // fallback: CSV that Excel can open
+      const csv = data.map(function (r) {
+        return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'publications_' + stamp + '.csv'; a.click();
+    }
+  });
 </script>
 </body>
 </html>
